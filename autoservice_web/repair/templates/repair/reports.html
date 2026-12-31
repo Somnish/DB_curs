@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <title>Звіти автосервісу</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 900px;
+        margin: 20px auto;
+        color: #222;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 15px;
+      }
+      th,
+      td {
+        border: 1px solid #999;
+        padding: 5px 8px;
+      }
+      th {
+        background: #e8eef5;
+      }
+      section {
+        margin-bottom: 40px;
+      }
+      .chart {
+        position: relative;
+        height: 300px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Звіти автосервісу</h1>
+    <p><a href="/admin/">Повернутися до адмін-панелі</a></p>
+
+    <form method="get">
+      З <input type="date" name="date_from" value="{{ date_from }}" /> по
+      <input type="date" name="date_to" value="{{ date_to }}" />
+      <button type="submit">Сформувати</button>
+    </form>
+
+    <section>
+      <h2>Виручка за період</h2>
+      <table>
+        <tr>
+          <th>Місяць</th>
+          <th>Замовлень</th>
+          <th>Послуги, грн</th>
+          <th>Запчастини, грн</th>
+          <th>Виручка, грн</th>
+        </tr>
+        {% for row in revenue %}
+        <tr>
+          <td>{{ row.0 }}</td>
+          <td>{{ row.1 }}</td>
+          <td>{{ row.2|floatformat:2 }}</td>
+          <td>{{ row.3|floatformat:2 }}</td>
+          <td>{{ row.4|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5">Немає даних за вибраний період</td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <th colspan="2">Разом</th>
+          <th>{{ total_services|floatformat:2 }}</th>
+          <th>{{ total_parts|floatformat:2 }}</th>
+          <th>{{ total|floatformat:2 }}</th>
+        </tr>
+      </table>
+      <div class="chart"><canvas id="revenueChart"></canvas></div>
+    </section>
+
+    <section>
+      <h2>Завантаженість майстрів</h2>
+      <table>
+        <tr>
+          <th>Майстер</th>
+          <th>Посада</th>
+          <th>Замовлень</th>
+          <th>Незавершених</th>
+          <th>Послуг</th>
+          <th>Сума робіт, грн</th>
+        </tr>
+        {% for row in masters %}
+        <tr>
+          <td>{{ row.0 }}</td>
+          <td>{{ row.1 }}</td>
+          <td>{{ row.2 }}</td>
+          <td>{{ row.3 }}</td>
+          <td>{{ row.4|floatformat:"-2" }}</td>
+          <td>{{ row.5|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6">Немає даних за вибраний період</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <div class="chart"><canvas id="mastersChart"></canvas></div>
+    </section>
+
+    <section>
+      <h2>Використання запчастин</h2>
+      <table>
+        <tr>
+          <th>Артикул</th>
+          <th>Запчастина</th>
+          <th>Замовлень</th>
+          <th>Використано</th>
+          <th>Сума, грн</th>
+          <th>Залишок</th>
+        </tr>
+        {% for row in parts %}
+        <tr>
+          <td>{{ row.0 }}</td>
+          <td>{{ row.1 }}</td>
+          <td>{{ row.2 }}</td>
+          <td>{{ row.3|floatformat:"-2" }}</td>
+          <td>{{ row.4|floatformat:2 }}</td>
+          <td>{{ row.5|floatformat:"-2" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6">Немає даних за вибраний період</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <div class="chart"><canvas id="partsChart"></canvas></div>
+    </section>
+
+    {{ charts|json_script:"charts-data" }}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script>
+      const data = JSON.parse(
+        document.getElementById("charts-data").textContent,
+      );
+
+      function drawChart(id, labels, datasets, horizontal) {
+        new Chart(document.getElementById(id), {
+          type: "bar",
+          data: { labels: labels, datasets: datasets },
+          options: {
+            maintainAspectRatio: false,
+            indexAxis: horizontal ? "y" : "x",
+          },
+        });
+      }
+
+      drawChart(
+        "revenueChart",
+        data.revenue.labels,
+        [
+          { label: "Послуги, грн", data: data.revenue.services },
+          { label: "Запчастини, грн", data: data.revenue.parts },
+        ],
+        false,
+      );
+      drawChart(
+        "mastersChart",
+        data.masters.labels,
+        [{ label: "Сума робіт, грн", data: data.masters.values }],
+        true,
+      );
+      drawChart(
+        "partsChart",
+        data.parts.labels,
+        [{ label: "Використано (10 найуживаніших)", data: data.parts.values }],
+        true,
+      );
+    </script>
+  </body>
+</html>
